@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Not Following Back — Instagram Export Checker</title>
+<style>
+  :root {
+    --bg: #0f0f14;
+    --panel: #1a1a22;
+    --panel-2: #22222c;
+    --border: #2e2e3a;
+    --text: #f2f2f5;
+    --muted: #9a9aac;
+    --accent: #e1306c;
+    --accent-2: #c13584;
+    --accent-3: #f56040;
+    --good: #4caf50;
+    --link: #5b9dff;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  .wrap {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 40px 20px 80px;
+  }
+  header { text-align: center; margin-bottom: 32px; }
+  .logo {
+    display: inline-block;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    background: linear-gradient(90deg, var(--accent-3), var(--accent), var(--accent-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    margin-bottom: 10px;
+  }
+  h1 { font-size: 30px; margin: 0 0 8px; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); font-size: 15px; margin: 0; }
+  .privacy {
+    display: inline-flex; align-items: center; gap: 6px;
+    margin-top: 14px; font-size: 12.5px; color: var(--muted);
+    background: var(--panel); border: 1px solid var(--border);
+    padding: 6px 12px; border-radius: 999px;
+  }
+
+  /* Drop zone */
+  .drop {
+    display: block;
+    margin-top: 8px;
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    background: var(--panel);
+    padding: 44px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .15s, background .15s, transform .05s;
+  }
+  .drop:hover { border-color: var(--accent); }
+  .drop.dragging { border-color: var(--accent); background: var(--panel-2); transform: scale(1.005); }
+  .drop .big { font-size: 17px; font-weight: 600; margin-bottom: 6px; }
+  .drop .small { color: var(--muted); font-size: 13.5px; }
+  .drop .icon { font-size: 34px; margin-bottom: 12px; }
+  input[type=file] { display: none; }
+
+  details.help {
+    margin-top: 18px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 0 18px;
+  }
+  details.help summary {
+    cursor: pointer; padding: 14px 0; font-weight: 600; font-size: 14px;
+    list-style: none; outline: none;
+  }
+  details.help summary::-webkit-details-marker { display: none; }
+  details.help summary::before { content: "▸ "; color: var(--accent); }
+  details.help[open] summary::before { content: "▾ "; }
+  details.help ol { margin: 0 0 16px; padding-left: 20px; color: var(--muted); font-size: 14px; }
+  details.help li { margin-bottom: 6px; }
+  details.help a { color: var(--link); }
+  code.k {
+    background: var(--panel-2); border: 1px solid var(--border);
+    padding: 1px 6px; border-radius: 6px; font-size: 12.5px;
+  }
+
+  /* Status / errors */
+  .status { margin-top: 18px; text-align: center; color: var(--muted); font-size: 14px; }
+  .error {
+    margin-top: 18px; background: rgba(225,48,108,.1); border: 1px solid var(--accent);
+    color: #ffd9e4; padding: 14px 16px; border-radius: var(--radius); font-size: 14px;
+  }
+  .error b { color: #fff; }
+
+  /* Results */
+  .results { margin-top: 28px; display: none; }
+  .stats { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  .stat {
+    flex: 1; min-width: 120px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px;
+  }
+  .stat .n { font-size: 26px; font-weight: 700; }
+  .stat .l { color: var(--muted); font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; }
+  .stat.headline .n { color: var(--accent); }
+
+  .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+  .toolbar input[type=search] {
+    flex: 1; min-width: 160px; background: var(--panel); border: 1px solid var(--border);
+    color: var(--text); padding: 10px 14px; border-radius: 10px; font-size: 14px; outline: none;
+  }
+  .toolbar input[type=search]:focus { border-color: var(--accent); }
+  .btn {
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+    padding: 10px 14px; border-radius: 10px; font-size: 13.5px; cursor: pointer; white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--accent); }
+
+  ul.list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  ul.list li {
+    display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+    background: var(--panel); border-bottom: 1px solid var(--border);
+  }
+  ul.list li:last-child { border-bottom: none; }
+  ul.list li:nth-child(even) { background: var(--panel-2); }
+  .avatar {
+    width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--accent-3), var(--accent-2));
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 15px; color: #fff; text-transform: uppercase;
+  }
+  .uname { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .uname a { color: var(--text); text-decoration: none; }
+  .uname a:hover { text-decoration: underline; }
+  .uname.muted { color: var(--muted); font-weight: 500; font-style: italic; }
+  .tag {
+    color: var(--muted); font-size: 12.5px; border: 1px solid var(--border);
+    padding: 6px 12px; border-radius: 999px; white-space: nowrap;
+  }
+  .open {
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    color: #fff; text-decoration: none; padding: 7px 14px; border-radius: 999px;
+    font-size: 13px; font-weight: 600; white-space: nowrap;
+  }
+  .open:hover { filter: brightness(1.08); }
+  .empty { text-align: center; color: var(--muted); padding: 40px 20px; }
+  footer { text-align: center; color: var(--muted); font-size: 12.5px; margin-top: 40px; }
+  .reset { color: var(--link); cursor: pointer; background: none; border: none; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">Instagram Export Tool</div>
+    <h1>Who's not following you back?</h1>
+    <p class="sub">Drop your Instagram data export below to find everyone you follow who doesn't follow you back.</p>
+    <div class="privacy">🔒 100% private — your data never leaves this browser</div>
+  </header>
+
+  <label class="drop" id="drop">
+    <input type="file" id="file" accept=".zip,.json" multiple />
+    <div class="icon">📂</div>
+    <div class="big">Drop your Instagram export here</div>
+    <div class="small">The <code class="k">.zip</code> Instagram emails you, or the <code class="k">followers</code> &amp; <code class="k">following</code> JSON files — or click to browse</div>
+  </label>
+
+  <details class="help">
+    <summary>How do I get my Instagram data export?</summary>
+    <ol>
+      <li>In the Instagram app: <b>Settings → Accounts Center → Your information and permissions → Download your information</b>.</li>
+      <li>Choose <b>Download or transfer information</b>, pick your account, then <b>Some of your information</b>.</li>
+      <li>Under <b>Connections</b>, select <b>Followers and following</b>.</li>
+      <li>Set <b>Format</b> to <code class="k">JSON</code> (important!), date range to <b>All time</b>, then create the file.</li>
+      <li>Instagram emails you a download link, usually within minutes. Download the <code class="k">.zip</code> and drop it above — no need to unzip it.</li>
+    </ol>
+  </details>
+
+  <div class="status" id="status"></div>
+  <div class="error" id="error" style="display:none"></div>
+
+  <section class="results" id="results">
+    <div class="stats" id="stats"></div>
+    <div class="toolbar">
+      <input type="search" id="search" placeholder="Filter usernames…" autocomplete="off" />
+      <button class="btn" id="copy">Copy usernames</button>
+    </div>
+    <ul class="list" id="list"></ul>
+  </section>
+
+  <footer>
+    Everything runs locally in your browser. Nothing is uploaded.
+    <span id="resetWrap" style="display:none"> · <button class="reset" id="reset">Start over</button></span>
+  </footer>
+</div>
+
+<script>
+"use strict";
+
+// ---------- DOM ----------
+const $ = (id) => document.getElementById(id);
+const drop = $("drop"), fileInput = $("file"), statusEl = $("status"), errorEl = $("error");
+const resultsEl = $("results"), statsEl = $("stats"), listEl = $("list"), searchEl = $("search");
+
+let notFollowingBack = []; // [{username, href}]
+
+// ---------- File intake ----------
+["dragenter", "dragover"].forEach(ev =>
+  drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("dragging"); }));
+["dragleave", "drop"].forEach(ev =>
+  drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("dragging"); }));
+drop.addEventListener("drop", (e) => handleFiles(e.dataTransfer.files));
+fileInput.addEventListener("change", (e) => handleFiles(e.target.files));
+
+async function handleFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  clearError();
+  setStatus("Reading your export…");
+  try {
+    // Collect every JSON document we can find, tagged with its source filename.
+    const docs = []; // [{name, text}]
+    for (const f of files) {
+      const lower = f.name.toLowerCase();
+      if (lower.endsWith(".zip")) {
+        const entries = await unzip(await f.arrayBuffer());
+        for (const [name, entry] of Object.entries(entries)) {
+          if (!name.toLowerCase().endsWith(".json")) continue;
+          if (!isRelationshipFile(name)) continue;
+          docs.push({ name, text: await readEntry(entry) });
+        }
+      } else if (lower.endsWith(".json")) {
+        docs.push({ name: f.name, text: await f.text() });
+      }
+    }
+
+    if (!docs.length) {
+      throw new Error("Couldn't find any followers/following data. Drop the Instagram <b>.zip</b>, or the <b>following.json</b> and <b>followers_1.json</b> files.");
+    }
+
+    const { followers, following } = classifyAndParse(docs);
+
+    if (following.size === 0) {
+      throw new Error("Found follower data but no <b>following.json</b>. Make sure your export includes “Followers and following”, and drop the whole .zip.");
+    }
+
+    computeAndRender(followers, following);
+    setStatus("");
+  } catch (err) {
+    console.error(err);
+    showError(err.message || String(err));
+    setStatus("");
+  }
+}
+
+// ---------- Classify documents into followers / following sets ----------
+function classifyAndParse(docs) {
+  const followers = new Map(); // usernameLower -> {username, href}
+  const following = new Map();
+
+  for (const { name, text } of docs) {
+    let data;
+    try { data = JSON.parse(text); }
+    catch { continue; } // skip non-JSON / malformed
+
+    const kind = detectKind(name, data);
+    const users = extractUsers(data);
+    const target = kind === "following" ? following : kind === "followers" ? followers : null;
+    if (!target) continue;
+    for (const u of users) target.set(u.username.toLowerCase(), u);
+  }
+  return { followers, following };
+}
+
+// Only treat the actual followers/following lists as relevant. Avoids files like
+// pending_follow_requests.json, close_friends.json, recently_unfollowed_*.json, etc.
+function isRelationshipFile(path) {
+  const base = path.split("/").pop().toLowerCase();
+  return /^followers(_\d+)?\.json$/.test(base) || /^following(_\d+)?\.json$/.test(base);
+}
+
+// Decide whether a doc is followers or following, using its content key first
+// (most reliable), then falling back to the filename.
+function detectKind(name, data) {
+  if (data && !Array.isArray(data)) {
+    if (Array.isArray(data.relationships_following)) return "following";
+    if (Array.isArray(data.relationships_followers)) return "followers";
+  }
+  const base = name.split("/").pop().toLowerCase();
+  if (base.startsWith("following")) return "following";
+  if (base.startsWith("followers")) return "followers";
+  return null;
+}
+
+// Pull {username, href} out of Instagram's relationship JSON shape.
+// followers_*.json is a top-level array; following.json wraps it in a key.
+// Across export versions the username lives in different places: sometimes in
+// string_list_data[0].value (followers), sometimes in the entry's title
+// (following). We accept either, and always build a clean profile URL ourselves
+// (the export's href is sometimes a /_u/ deep link rather than a web profile).
+function extractUsers(data) {
+  let arr;
+  if (Array.isArray(data)) arr = data;
+  else if (Array.isArray(data.relationships_following)) arr = data.relationships_following;
+  else if (Array.isArray(data.relationships_followers)) arr = data.relationships_followers;
+  else arr = Object.values(data).find(Array.isArray) || [];
+
+  const out = [];
+  for (const entry of arr) {
+    if (!entry) continue;
+    const sld = (entry.string_list_data && entry.string_list_data[0]) || {};
+    const username = (sld.value || entry.title || "").trim();
+    if (!username) continue;
+    out.push({ username, href: `https://www.instagram.com/${encodeURIComponent(username)}/` });
+  }
+  return out;
+}
+
+// ---------- Core: following minus followers ----------
+function computeAndRender(followers, following) {
+  notFollowingBack = [];
+  for (const [key, user] of following) {
+    if (!followers.has(key)) notFollowingBack.push(user);
+  }
+  notFollowingBack.sort((a, b) => a.username.toLowerCase().localeCompare(b.username.toLowerCase()));
+
+  renderStats(following.size, followers.size, notFollowingBack.length);
+  renderList(notFollowingBack);
+
+  drop.style.display = "none";
+  resultsEl.style.display = "block";
+  $("resetWrap").style.display = "inline";
+}
+
+function renderStats(followingN, followersN, notBackN) {
+  statsEl.innerHTML = `
+    <div class="stat"><div class="n">${followingN.toLocaleString()}</div><div class="l">You follow</div></div>
+    <div class="stat"><div class="n">${followersN.toLocaleString()}</div><div class="l">Follow you</div></div>
+    <div class="stat headline"><div class="n">${notBackN.toLocaleString()}</div><div class="l">Don't follow back</div></div>`;
+}
+
+function renderList(users) {
+  if (!users.length) {
+    listEl.innerHTML = `<li class="empty">🎉 Everyone you follow follows you back!</li>`;
+    return;
+  }
+  const frag = document.createDocumentFragment();
+  for (const u of users) {
+    // Instagram anonymizes deleted/deactivated accounts as "__deleted__…" —
+    // they have no reachable profile, so show them without a link.
+    const deleted = u.username.startsWith("__deleted__");
+    const li = document.createElement("li");
+
+    const av = document.createElement("div");
+    av.className = "avatar";
+    av.textContent = deleted ? "—" : (u.username[0] || "?");
+
+    const name = document.createElement("div");
+    name.className = "uname";
+    if (deleted) {
+      name.classList.add("muted");
+      name.textContent = "Deleted or deactivated account";
+    } else {
+      const a = document.createElement("a");
+      a.href = `https://www.instagram.com/${encodeURIComponent(u.username)}/`;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = "@" + u.username;
+      name.appendChild(a);
+    }
+
+    let action;
+    if (deleted) {
+      action = document.createElement("span");
+      action.className = "tag";
+      action.textContent = "no profile";
+    } else {
+      action = document.createElement("a");
+      action.className = "open";
+      action.href = `https://www.instagram.com/${encodeURIComponent(u.username)}/`;
+      action.target = "_blank";
+      action.rel = "noopener noreferrer";
+      action.textContent = "Open profile ↗";
+    }
+
+    li.append(av, name, action);
+    frag.appendChild(li);
+  }
+  listEl.innerHTML = "";
+  listEl.appendChild(frag);
+}
+
+// ---------- Toolbar ----------
+searchEl.addEventListener("input", () => {
+  const q = searchEl.value.trim().toLowerCase();
+  renderList(q ? notFollowingBack.filter(u => u.username.toLowerCase().includes(q)) : notFollowingBack);
+});
+
+$("copy").addEventListener("click", async () => {
+  const text = notFollowingBack.map(u => u.username).join("\n");
+  try {
+    await navigator.clipboard.writeText(text);
+    flashButton($("copy"), "Copied!");
+  } catch {
+    flashButton($("copy"), "Copy failed");
+  }
+});
+
+function flashButton(btn, msg) {
+  const old = btn.textContent;
+  btn.textContent = msg;
+  setTimeout(() => (btn.textContent = old), 1400);
+}
+
+$("reset").addEventListener("click", () => {
+  notFollowingBack = [];
+  fileInput.value = "";
+  searchEl.value = "";
+  listEl.innerHTML = "";
+  statsEl.innerHTML = "";
+  resultsEl.style.display = "none";
+  drop.style.display = "block";
+  $("resetWrap").style.display = "none";
+  clearError();
+});
+
+// ---------- UI helpers ----------
+function setStatus(msg) { statusEl.textContent = msg; }
+function clearError() { errorEl.style.display = "none"; errorEl.innerHTML = ""; }
+function showError(html) { errorEl.innerHTML = "⚠️ " + html; errorEl.style.display = "block"; }
+
+// ---------- Minimal, dependency-free ZIP reader ----------
+// Parses the central directory and inflates entries with the browser's native
+// DecompressionStream. Keeps the whole tool self-contained and offline.
+async function unzip(buffer) {
+  const dv = new DataView(buffer);
+  const bytes = new Uint8Array(buffer);
+
+  // Locate the End Of Central Directory record (scan backward; comment ≤ 65535).
+  const EOCD = 0x06054b50;
+  let eocd = -1;
+  const start = Math.max(0, buffer.byteLength - 22 - 65535);
+  for (let i = buffer.byteLength - 22; i >= start; i--) {
+    if (dv.getUint32(i, true) === EOCD) { eocd = i; break; }
+  }
+  if (eocd === -1) throw new Error("That .zip looks corrupted or isn't a real ZIP file. Try re-downloading your export.");
+
+  const count = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+
+  const entries = {};
+  for (let i = 0; i < count; i++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break; // central directory header signature
+    const method = dv.getUint16(p + 10, true);
+    const compSize = dv.getUint32(p + 20, true);
+    const nameLen = dv.getUint16(p + 28, true);
+    const extraLen = dv.getUint16(p + 30, true);
+    const commentLen = dv.getUint16(p + 32, true);
+    const localOff = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(bytes.subarray(p + 46, p + 46 + nameLen));
+
+    // The local header repeats name/extra lengths, which can differ from the central one.
+    const lhNameLen = dv.getUint16(localOff + 26, true);
+    const lhExtraLen = dv.getUint16(localOff + 28, true);
+    const dataStart = localOff + 30 + lhNameLen + lhExtraLen;
+
+    entries[name] = { method, data: bytes.subarray(dataStart, dataStart + compSize) };
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  return entries;
+}
+
+async function readEntry(entry) {
+  if (entry.method === 0) return new TextDecoder().decode(entry.data); // stored
+  if (entry.method === 8) { // deflate
+    const stream = new Blob([entry.data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return new TextDecoder().decode(await new Response(stream).arrayBuffer());
+  }
+  throw new Error("This .zip uses an unsupported compression method. Please unzip it yourself and drop the JSON files instead.");
+}
+</script>
+</body>
+</html>
